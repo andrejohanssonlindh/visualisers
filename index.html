@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Aleph Visualisers</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=VT323&display=swap">
+<style>
+:root{--bg:#000;--fg:#f2f2f2;--dim:#8c8c8c;--line:rgba(255,255,255,.22);
+  --mono:"VT323",ui-monospace,Consolas,"Courier New",monospace;color-scheme:dark}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+canvas.q{image-rendering:pixelated}
+.hud{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;
+  padding:0 max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+  font-family:var(--mono);font-size:24px;line-height:1;letter-spacing:.04em;transition:opacity .6s;pointer-events:none}
+.hud.idle{opacity:0}
+.label{text-transform:uppercase;text-shadow:0 0 6px #000,0 0 2px #000;min-width:0}
+.label small{display:block;color:var(--dim);font-size:18px;margin-top:4px;text-transform:none}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;pointer-events:auto}
+button{font:inherit;font-size:20px;color:var(--fg);background:rgba(0,0,0,.7);border:1px solid var(--line);padding:4px 12px;cursor:pointer;text-transform:uppercase;letter-spacing:.06em}
+button:hover{border-color:var(--fg)}
+button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+button:disabled{opacity:.35;cursor:default}
+canvas.inv{filter:invert(1)}
+body.clean .hud,body.clean .panel{display:none}
+/* touch screens have no H key: in clean mode a tap shows this for a few seconds */
+.show{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));display:none;z-index:3;font-family:var(--mono)}
+body.clean.peek .show{display:block}
+@media (max-width:600px){
+  .hud{font-size:20px;gap:8px}
+  .label small{font-size:15px}
+  .ctl{gap:5px}
+  .ctl button{font-size:15px;padding:3px 7px}
+}
+/* knob panel */
+.panel{position:fixed;top:48px;right:max(16px,env(safe-area-inset-right,0px));width:min(332px,calc(100vw - 32px));max-height:calc(100% - 64px - var(--hudh,48px));overflow:auto;
+  box-sizing:border-box;padding:10px 12px 12px;background:rgba(0,0,0,.84);border:1px solid var(--line);font-family:var(--mono);font-size:18px;line-height:1.1;z-index:2}
+.panel[hidden]{display:none}
+.panel button{font-size:17px;padding:3px 8px}
+.ph{display:flex;align-items:center;gap:6px;margin:4px 0 8px;text-transform:uppercase;letter-spacing:.08em;font-size:22px}
+.ph span{flex:1}
+.ph+.ph,.meters+.arow{margin-top:6px}
+.forms,.row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center}
+.forms{gap:5px}
+.forms button{flex:1 0 22%;font-size:15px;padding:3px 2px;letter-spacing:.02em}
+.forms button.live{border-color:var(--fg);border-style:dashed}
+.slots .sl{color:var(--dim);text-transform:uppercase;margin-right:2px}
+.slots button.empty{color:var(--dim)}
+.knobs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 4px;margin-bottom:12px}
+.knob{display:flex;flex-direction:column;align-items:center;cursor:ns-resize;touch-action:none;user-select:none;outline:none;border-radius:4px;padding:2px 0}
+.knob:focus-visible{outline:2px solid var(--fg);outline-offset:1px}
+.knob svg{width:48px;height:48px;overflow:visible}
+.knob .tr{fill:none;stroke:var(--line);stroke-width:3}
+.knob .va{fill:none;stroke:var(--sw,var(--fg));stroke-width:3}
+.cmodes{gap:5px}
+.cmodes button{flex:1 0 auto;font-size:15px;padding:3px 5px}
+.knob .pt{stroke:var(--fg);stroke-width:2}
+.knob .lv{fill:var(--fg);transition:opacity .3s}
+.knob .kl{font-size:15px;text-transform:uppercase;color:var(--dim);letter-spacing:.04em}
+.knob .kv{font-size:17px}
+.meters{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-bottom:8px}
+.mt{position:relative;height:16px;border:1px solid var(--line)}
+.mt i{position:absolute;left:0;top:0;bottom:0;background:var(--fg)}
+.mt span{position:absolute;left:4px;top:0;font-size:14px;line-height:15px;mix-blend-mode:difference;color:#fff;text-transform:uppercase}
+.arow{display:flex;gap:10px;align-items:center;margin-bottom:6px}
+.arow .knob{width:64px}
+.atxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.msg{color:var(--dim);font-size:15px}
+.hint{color:var(--dim);font-size:15px;margin:6px 0 0}
+.hint b{color:var(--fg);font-weight:normal}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Generative black and white visualiser"></canvas>
+<div class="hud" id="hud">
+  <div class="label"><span id="scene">--</span><small id="meta">starting…</small></div>
+  <div class="ctl">
+    <button id="bKnobs" aria-pressed="false" title="G: generator knobs and audio input">Knobs</button>
+    <button id="bListen" aria-pressed="false" title="A: react to the computer's sound">Listen</button>
+    <button id="bPack" title="K">Pack</button>
+    <button id="bBeat" title="B: beat flash, kick and strobe">Beat</button>
+    <button id="bLen" title="L: seconds per scene (rounded to whole bars)">Len</button>
+    <button id="bMidi" aria-pressed="false" title="Ask for MIDI access again">MIDI</button>
+    <button id="bNotes" aria-pressed="false" title="M: incoming MIDI notes become arrivals">Notes</button>
+    <button id="bSound" aria-pressed="false" title="S: built-in beat (internal clock only)">Sound</button>
+    <button id="bQ" aria-pressed="false" title="Q: SCREEN 12">QBasic</button>
+    <button id="bNext" title="N / →">Next</button>
+    <button id="bFull" title="F">Full</button>
+  </div>
+</div>
+<aside class="panel" id="panel" aria-label="Generator knobs" hidden></aside>
+<button class="show" id="bShow">Show controls</button>
+<script src="core/engine.js"></script>
+<script src="core/clock.js"></script>
+<script src="core/audio.js"></script>
+<script src="core/colour.js"></script>
+<script src="core/synth.js"></script>
+<script src="core/knobs.js"></script>
+<script src="core/queue.js"></script>
+<script src="scenes/queues.js"></script>
+<script src="scenes/aleph.js"></script>
+<script src="scenes/gen.js"></script>
+<script>VIS.start();</script>
+</body>
+</html>

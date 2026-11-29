@@ -1,0 +1,10 @@
+# local-only files
+core/triage.js
+scenes/triage.js
+*.pdf
+NOTES.md
+
+# local clutter
+node_modules/
+.DS_Store
+Thumbs.db
